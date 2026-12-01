@@ -47,6 +47,10 @@ else:
 
 
 TOPIC_FRAUD_ALERTS = os.environ.get("TOPIC_FRAUD_ALERTS", "fraud-alerts")
+# Comma-separated list of topics to read alerts from. An entry starting with
+# "^" is a regex subscription, e.g. the ksqlDB rules (streaming/ksqldb/)
+# write one topic per rule, all matched by ^fraud-copilot\.alerts\..*
+FRAUD_ALERT_TOPICS = [t.strip() for t in TOPIC_FRAUD_ALERTS.split(",") if t.strip()]
 TOPIC_CASE_ACTIONS = os.environ.get("TOPIC_CASE_ACTIONS", "case-actions")
 CONSUMER_GROUP_ID = os.environ.get("ALERT_API_CONSUMER_GROUP", "alert-api")
 DB_URL = os.environ.get("ALERT_API_DB_URL", "sqlite:///./alerts.db")
@@ -69,7 +73,9 @@ def kafka_conf(group_id: Optional[str] = None) -> dict:
     if group_id:
         conf["group.id"] = group_id
 
-    if security_protocol != "PLAINTEXT":
+    if security_protocol == "SSL":
+        conf["security.protocol"] = "SSL"
+    elif security_protocol != "PLAINTEXT":
         sasl_username = os.environ.get("KAFKA_API_KEY", "")
         sasl_password = os.environ.get("KAFKA_API_SECRET", "")
         if not sasl_username or not sasl_password:
@@ -80,9 +86,12 @@ def kafka_conf(group_id: Optional[str] = None) -> dict:
         conf.update(
             {
                 "security.protocol": security_protocol,
-                "sasl.mechanisms": "PLAIN",
+                "sasl.mechanisms": os.environ.get("KAFKA_SASL_MECHANISM", "PLAIN"),
                 "sasl.username": sasl_username,
                 "sasl.password": sasl_password,
             }
         )
+    ca_location = os.environ.get("KAFKA_SSL_CA_LOCATION", "")
+    if ca_location:
+        conf["ssl.ca.location"] = ca_location
     return conf

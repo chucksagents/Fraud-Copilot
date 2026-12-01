@@ -146,7 +146,7 @@ def generate_events(count: int, anomaly_rate: float, burst_rate: float, seed: in
 
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--sink", choices=["kafka", "stdout", "file"], default="stdout")
+    parser.add_argument("--sink", choices=["kafka", "stdout", "file", "ksql"], default="stdout")
     parser.add_argument("--topic", default="transactions")
     parser.add_argument("--count", type=int, default=100)
     parser.add_argument("--rate", type=float, default=0, help="events/sec; 0 = as fast as possible")

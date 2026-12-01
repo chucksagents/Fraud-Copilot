@@ -1,6 +1,8 @@
 """
-Background Kafka consumer: reads `fraud-alerts` (written by Flink with
-'value.format' = 'json-registry') and persists each alert, auto-opening a
+Background Kafka consumer: reads fraud alerts and persists each alert.
+Sources: the Flink `fraud-alerts` topic ('value.format' = 'json-registry'),
+or the ksqlDB per-rule topics (plain JSON, see streaming/ksqldb/); both decode
+fine below. It persists each alert, auto-opening a
 Case for it the moment it lands.
 
 `json-registry` messages are schema-registry-framed: each value is
@@ -71,10 +73,16 @@ def _consume_loop(stop_event: threading.Event) -> None:
     conf["auto.offset.reset"] = "earliest"
     conf["enable.auto.commit"] = True
 
+    if any(t.startswith("^") for t in config.FRAUD_ALERT_TOPICS):
+        # Regex subscriptions only notice newly created matching topics on a
+        # metadata refresh (default 5 min); refresh faster so a rule deployed
+        # after the API starts is picked up quickly.
+        conf["topic.metadata.refresh.interval.ms"] = 30000
+
     consumer = Consumer(conf)
-    consumer.subscribe([config.TOPIC_FRAUD_ALERTS])
+    consumer.subscribe(config.FRAUD_ALERT_TOPICS)
     logger.info(
-        "subscribed to %s (group=%s)", config.TOPIC_FRAUD_ALERTS, config.CONSUMER_GROUP_ID
+        "subscribed to %s (group=%s)", config.FRAUD_ALERT_TOPICS, config.CONSUMER_GROUP_ID
     )
 
     try:
